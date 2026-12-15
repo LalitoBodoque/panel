@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#E6F1FB">
+<title>Panel</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icono-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--barra:#FFFFFF;--linea:#C3D5E6;--texto:#4A5561;--activo:#185FA5;--activo-bg:#DCEBF9;--alto:56px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#E6F1FB;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#marcos{position:relative;flex:1 1 auto;min-height:0}
+/* Las pestañas escondidas conservan su tamaño y su scroll: por eso visibility y no display */
+#marcos iframe{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden}
+#marcos iframe.activo{visibility:visible}
+nav{flex:0 0 auto;display:flex;gap:6px;padding:5px 8px calc(5px + env(safe-area-inset-bottom));background:var(--barra);border-top:1px solid var(--linea)}
+nav button{flex:1 1 0;min-width:0;height:calc(var(--alto) - 10px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:12px;background:transparent;color:var(--texto);font:600 12px/1.2 inherit;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+nav button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav button[aria-pressed="true"]{background:var(--activo-bg);color:var(--activo)}
+nav button:active{background:var(--activo-bg)}
+nav button:focus-visible{outline:2px solid var(--activo);outline-offset:-2px}
+#aviso{position:absolute;left:12px;right:12px;bottom:10px;z-index:5;padding:10px 14px;border-radius:10px;background:#1F2933;color:#fff;font-size:15px;text-align:center;pointer-events:none;opacity:0;transition:opacity .15s}
+#aviso.ver{opacity:1}
+#aviso.mal{background:#8A1F1F}
+@media (prefers-reduced-motion:reduce){#aviso{transition:none}}
+/* Proyectos tiene modo oscuro; la barra lo acompaña solo en esa pestaña */
+@media (prefers-color-scheme:dark){
+  body[data-activa="proyectos"]{--barra:#262624;--linea:#45443F;--texto:#C9C7BF;--activo:#A9D0F5;--activo-bg:#34404C;background:#1c1c1b}
+}
+</style>
+</head>
+<body data-activa="evadi">
+<div id="app">
+  <div id="marcos"><div id="aviso" role="status" aria-live="polite"></div></div>
+  <nav aria-label="Pestañas">
+    <button type="button" id="b-evadi" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12.5l3 3 5.5-6.5"/></svg>EvaDí
+    </button>
+    <button type="button" id="b-calendario">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span id="t-calendario">CalenGoo</span>
+    </button>
+    <button type="button" id="b-proyectos" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>Proyectos
+    </button>
+  </nav>
+</div>
+<script>
+/**
+ * PANEL: EvaDí y Proyectos en pestañas, y un botón que brinca a CalenGoo.
+ * Las dos apps viven en el mismo sitio (lalitobodoque.github.io), así que aquí usan
+ * la misma clave y los mismos datos que ya tienen guardados. Este archivo no lleva claves.
+ */
+var URLS = { evadi: '../evadi/', proyectos: '../proyectos/' };
+var TASKER_CALENGOO = 'http://127.0.0.1:1821/calengoo'; // el mismo perfil de Tasker que ya usan EvaDí y Proyectos
+var URL_CALENDARIO = 'https://calendar.google.com/';    // en la PC no hay Tasker: abre Google Calendar
+
+var $ = function (id) { return document.getElementById(id); };
+var android = /Android/i.test(navigator.userAgent);
+var marcos = {};
+if (!android) $('t-calendario').textContent = 'Calendario';
+
+// Muestra una pestaña. Cada app se carga hasta la primera vez que la tocas y ya no se recarga
+function mostrar(cual) {
+  if (!marcos[cual]) {
+    var f = document.createElement('iframe');
+    f.title = cual === 'evadi' ? 'EvaDí' : 'Proyectos';
+    f.src = URLS[cual];
+    $('marcos').insertBefore(f, $('aviso'));
+    marcos[cual] = f;
+  }
+  Object.keys(URLS).forEach(function (k) {
+    if (marcos[k]) marcos[k].classList.toggle('activo', k === cual);
+    $('b-' + k).setAttribute('aria-pressed', k === cual ? 'true' : 'false');
+  });
+  document.body.dataset.activa = cual;
+}
+
+var relojAviso = null;
+function avisar(texto, mal, ms) {
+  clearTimeout(relojAviso);
+  $('aviso').textContent = texto;
+  $('aviso').className = 'ver' + (mal ? ' mal' : '');
+  relojAviso = setTimeout(function () { $('aviso').className = ''; }, ms);
+}
+
+// Le avisa a Tasker por detrás y Tasker abre CalenGoo (sin dejar páginas blancas abiertas)
+function abrirCalendario() {
+  if (!android) { window.open(URL_CALENDARIO, '_blank', 'noopener'); return; }
+  avisar('Abriendo CalenGoo…', false, 4500);
+  var ctrl = window.AbortController ? new AbortController() : null;
+  var reloj = setTimeout(function () { if (ctrl) ctrl.abort(); }, 4000);
+  fetch(TASKER_CALENGOO, { mode: 'no-cors', cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+    .then(function () { $('aviso').className = ''; })
+    .catch(function () { avisar('Tasker no respondió: revisa que esté encendido.', true, 5000); })
+    .then(function () { clearTimeout(reloj); });
+}
+
+$('b-evadi').addEventListener('click', function () { mostrar('evadi'); });
+$('b-proyectos').addEventListener('click', function () { mostrar('proyectos'); });
+$('b-calendario').addEventListener('click', abrirCalendario);
+
+mostrar('evadi');
+
+// Versión nueva del panel: se baja por detrás y entra la próxima vez que lo abras
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(function (reg) {
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') reg.update().catch(function () {});
+    });
+  }).catch(function () {});
+}
+</script>
+</body>
+</html>
