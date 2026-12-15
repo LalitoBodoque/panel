@@ -105,6 +105,18 @@ $('b-calendario').addEventListener('click', abrirCalendario);
 
 mostrar('evadi');
 
+// El icono y Tasker abren la dirección con #abrir. Si el Panel ya estaba abierto, Chrome solo brinca
+// a esa marca sin recargar la página, y aquí se quita la marca para que la próxima vez pase lo mismo.
+function quitarMarca() {
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+}
+quitarMarca();
+window.addEventListener('hashchange', function () {
+  if (location.hash !== '#abrir') return;
+  history.back();                  // regresa a la entrada anterior, para no llenar el botón Atrás
+  setTimeout(quitarMarca, 300);    // por si no había entrada anterior
+});
+
 // Versión nueva del panel: se baja por detrás y entra la próxima vez que lo abras
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(function (reg) {

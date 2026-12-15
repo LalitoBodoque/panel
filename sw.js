@@ -7,7 +7,7 @@
  * (panel-v2, panel-v3...). La versión nueva se baja sola por detrás
  * y entra la siguiente vez que abras la app.
  */
-var VERSION = 'panel-v1';
+var VERSION = 'panel-v2';
 
 var ARCHIVOS = [
   './',
